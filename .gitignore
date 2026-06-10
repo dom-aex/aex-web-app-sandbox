@@ -1,0 +1,13 @@
+target/
+.mule/
+.studio/
+.classpath
+.project
+.settings/
+*.jar
+*.class
+.idea/
+*.iml
+.vscode/
+.DS_Store
+src/main/resources/config/config-local.yaml

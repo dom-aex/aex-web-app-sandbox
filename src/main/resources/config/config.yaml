@@ -1,0 +1,4 @@
+salesforce:
+  clientId: "REPLACE_WITH_SALESFORCE_CONNECTED_APP_CLIENT_ID"
+  clientSecret: "REPLACE_WITH_SALESFORCE_CONNECTED_APP_CLIENT_SECRET"
+  tokenUrl: "https://aurora-expeditions--aex.sandbox.my.salesforce.com/services/oauth2/token"

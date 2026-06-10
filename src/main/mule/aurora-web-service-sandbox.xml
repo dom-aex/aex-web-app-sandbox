@@ -1,0 +1,443 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns:api-gateway="http://www.mulesoft.org/schema/mule/api-gateway" xmlns:salesforce="http://www.mulesoft.org/schema/mule/salesforce" xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:apikit="http://www.mulesoft.org/schema/mule/mule-apikit" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core" xmlns:http="http://www.mulesoft.org/schema/mule/http" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd http://www.mulesoft.org/schema/mule/mule-apikit http://www.mulesoft.org/schema/mule/mule-apikit/current/mule-apikit.xsd http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd 
+http://www.mulesoft.org/schema/mule/salesforce http://www.mulesoft.org/schema/mule/salesforce/current/mule-salesforce.xsd
+http://www.mulesoft.org/schema/mule/api-gateway http://www.mulesoft.org/schema/mule/api-gateway/current/mule-api-gateway.xsd">
+    <configuration-properties doc:name="Configuration properties" file="config/config.yaml" />
+    <http:listener-config name="aurora-web-service-sandbox-httpListenerConfig">
+        <http:listener-connection host="0.0.0.0" port="8081" />
+    </http:listener-config>
+    <apikit:config name="aurora-web-service-sandbox-config" api="resource::9e0689a4-bf40-4968-9c23-84271a29099e:aurora-web-service-sandbox:2.0.0:raml:zip:aurora-web-service-sandbox.raml" outboundHeadersMapName="outboundHeaders" httpStatusVarName="httpStatus" />
+    <salesforce:sfdc-config name="Salesforce_Config" doc:name="Salesforce Config" doc:id="839005d5-d469-42dd-bae5-96356dcd5574" fetchAllApexSoapMetadata="true" fetchAllApexRestMetadata="true" >
+		<salesforce:oauth-client-credentials-connection >
+			<salesforce:oauth-client-credentials clientId="${salesforce.clientId}" clientSecret="${salesforce.clientSecret}" tokenUrl="${salesforce.tokenUrl}" />
+		</salesforce:oauth-client-credentials-connection>
+	</salesforce:sfdc-config>
+	<api-gateway:autodiscovery apiId="19479866" ignoreBasePath="true" doc:name="API Autodiscovery" doc:id="9e073fbf-e04e-481e-abd4-4f7d16d7b53c" flowRef="aurora-web-service-sandbox-main" />
+	<flow name="aurora-web-service-sandbox-main">
+        <http:listener config-ref="aurora-web-service-sandbox-httpListenerConfig" path="/api/*">
+            <http:response statusCode="#[vars.httpStatus default 200]">
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:response>
+            <http:error-response statusCode="#[vars.httpStatus default 500]">
+                <http:body>#[payload]</http:body>
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:error-response>
+        </http:listener>
+        <apikit:router config-ref="aurora-web-service-sandbox-config" />
+        <error-handler>
+            <on-error-propagate type="APIKIT:BAD_REQUEST">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Bad request"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">400</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:NOT_FOUND">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Resource not found"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">404</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:METHOD_NOT_ALLOWED">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Method not allowed"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">405</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:NOT_ACCEPTABLE">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Not acceptable"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">406</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:UNSUPPORTED_MEDIA_TYPE">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Unsupported media type"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">415</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:NOT_IMPLEMENTED">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Not Implemented"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">501</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+        </error-handler>
+    </flow>
+    <flow name="aurora-web-service-sandbox-console">
+        <http:listener config-ref="aurora-web-service-sandbox-httpListenerConfig" path="/console/*">
+            <http:response statusCode="#[vars.httpStatus default 200]">
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:response>
+            <http:error-response statusCode="#[vars.httpStatus default 500]">
+                <http:body>#[payload]</http:body>
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:error-response>
+        </http:listener>
+        <apikit:console config-ref="aurora-web-service-sandbox-config" />
+        <error-handler>
+            <on-error-propagate type="APIKIT:NOT_FOUND">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Resource not found"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">404</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+        </error-handler>
+    </flow>
+    <flow name="get:\conversionRates:aurora-web-service-sandbox-config">
+		<salesforce:query doc:name="Query" doc:id="8c167544-c9f2-490a-a8f3-b5386882bca1" config-ref="Salesforce_Config" >
+			<salesforce:salesforce-query ><![CDATA[SELECT Id,CurrencyIsoCode, KaptioTravel__ConversionRate__c,BufferedRate__c FROM KaptioTravel__ConversionRate__c where KaptioTravel__CurrencyBook__c = 'a1W9r000001Aq4nEAC']]></salesforce:salesforce-query>
+		</salesforce:query>
+		<ee:transform doc:name="Transform Message" doc:id="add230bb-9309-4a2b-8a2f-9deaecf7f689" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+--- 
+  payload map (payload01 , indexOfPayload01 ) -> {
+	CurrencyCode: payload01.CurrencyIsoCode,
+	Rate :if (upper(payload01.CurrencyIsoCode) == "USD") payload01.BufferedRate__c else payload01.KaptioTravel__ConversionRate__c
+ }]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+    </flow>
+    <flow name="get:\knowledge:aurora-web-service-sandbox-config">
+		<salesforce:query doc:name="Query" doc:id="24bd7843-4990-4efb-8d1c-ab0115b2c01c" config-ref="Salesforce_Config" >
+			<salesforce:salesforce-query ><![CDATA[select id,UrlName, Question__c, Answer__c, Title, PublishStatus,ArticleCreatedDate from Knowledge__kav where PublishStatus  = 'Online' and IsLatestVersion = true]]></salesforce:salesforce-query>
+		</salesforce:query>
+		<ee:transform doc:name="Transform Message" doc:id="800a535f-dfa5-409e-b3bc-dce73e456836" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+--- 
+  data:{
+			knowledge:	payload map (payload01 , indexOfPayload01 ) -> {
+            Id : payload01.Id,
+			Title: payload01.Title,
+            Question : payload01.Question__c,
+            Answer : payload01.Answer__c,
+            UrlName : payload01.UrlName,
+            PublishDate : payload01.ArticleCreatedDate
+            }
+	}]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+    </flow>
+    <flow name="get:\packages:aurora-web-service-sandbox-config">
+		<ee:transform doc:name="Transform Message" doc:id="3028faa0-c994-491f-96c2-1dafda3dd84e" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+{
+	first:attributes.queryParams.first,
+	skip:attributes.queryParams.offset,
+	isPartner: "0" as Number,
+	expeditionDate:attributes.queryParams.expeditionDate default null,
+	region:attributes.queryParams.region,
+	packageType:attributes.queryParams.packageType
+}]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<salesforce:invoke-apex-rest-method className="getAllPackages" methodName="getPackages (getPackages^/getAllPackages^HttpPost^string^first=Integer, skip=Integer, isPartner=Integer, expeditionDate=string, region=string, packageType=string)" doc:name="Invoke apex rest method" doc:id="a40d74fe-ed2a-4df2-8c75-a8641e6a1264" config-ref="Salesforce_Config" />
+		<ee:transform doc:name="Transform Message1" doc:id="8b302a20-67fe-4023-9848-80ceab6586c9" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/java
+---
+payload[0]]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<ee:transform doc:name="Transform Message2" doc:id="b4871c62-9ce0-4823-9a1b-06881ed90c3f" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json  
+---
+{
+  extensions: null,
+  errors: null,
+  data: {
+    Package: read(payload as String, "application/json") map (obj, index) -> {
+      Id: obj.Id,
+      Name: obj.Name,
+      PriceSubHeading: obj.PriceSub_Heading,
+      AdditionalPromotionText: obj.AdditionalPromotionText,
+      CurrencySetup: obj.Currency_Setup,
+      Description: obj.KaptioTravel_Description,
+      ExternalName: obj.KaptioTravel_ExternalName,
+      IsActive: obj.KaptioTravel_IsActive,
+      VoyageType: obj.VoyageType,
+      Map_URL: obj.Map_URL,
+      Length: obj.KaptioTravel_Length,
+      TravelDate: obj.Travel_Date,
+      MainRegion: obj.Main_Region,
+      SubRegion: obj.Sub_Region,
+      PromotionTerms: obj.PromotionTerms,
+      SoloSupplement: obj.SoloSupplement,
+      SoloSupplementPercentage:obj.SoloSupplementPercentage,
+      StopSell:obj.StopSell,
+      PackageStartLocation: {
+        City: obj.PackageStartLocationCity,
+        Country: obj.PackageStartLocationCountry,
+        Continent: obj.PackageStartLocationContinent,
+        FullLocationName: obj.KaptioTravel_StartLocationFullName
+      },
+      PackageEndLocation: {
+        City: obj.PackageEndLocationCity,
+        Country: obj.PackageEndLocationCountry,
+        Continent: obj.PackageEndLocationContinent,
+        FullLocationName: obj.KaptioTravel_EndLocationFullName
+      },
+      Components: 
+        if (isEmpty(obj.Components))
+          null
+        else
+          obj.Components map (component, index) -> {
+            RecordType: component.KaptioTravel_RecordType,
+            ComponentOptions: 
+              if (isEmpty(component.ComponentOptions))
+                null
+              else
+                component.ComponentOptions map (comOption, index) -> {
+                  Name: comOption.Name,
+                  IsDeleted: comOption.KaptioTravel_IsDeleted,
+                  OptionName: comOption.KaptioTravel_OptionName,
+                  PriceCategory: {
+                    Name: comOption.KaptioTravel_PriceCategoryName,
+                    ExternalName: comOption.KaptioTravel_ExternalName,
+                    Price_Category_Code: comOption.Price_Category_Code,
+                    PriceCategoryId: comOption.KaptioTravel_PriceCategoryId,
+                    PricingInventory:   comOption.itemPriceCategoryAssignment map (pricingInv, index) -> {
+                      UnitAvailable: pricingInv.unitAvailable,
+                      GrossPrice : pricingInv.grossPrice,
+                      Currency: pricingInv.CurrencyIso     
+                    }
+                  }
+                }
+          },
+      Days: 
+        if (isEmpty(obj.days))
+          null
+        else
+          obj.days map (day, index) -> {
+            Name: day.Name,
+            DayLocations: 
+              if (isEmpty(day.DayLocations))
+                null
+              else
+                day.DayLocations map (location, index) -> {
+                  Name: location.Name
+                },
+            DayInformations: 
+              if (isEmpty(day.DayInformations))
+                null
+              else
+                day.DayInformations map (dayInfo, index) -> {
+                  Name: dayInfo.Name,
+                  Value: dayInfo.KaptioTravel_Value,
+                  Web_Content: dayInfo.Web_Content
+                }
+          },
+      Informations: 
+        if (isEmpty(obj.Informations))
+          null
+        else
+          obj.Informations map (info, index) -> {
+            Name: info.Name,
+            Key: info.KaptioTravel_Key,
+            Value: info.KaptioTravel_Value,
+            Web_Content: info.Web_Content
+          }
+    }
+  }
+}]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+    </flow>
+    <flow name="get:\policies:aurora-web-service-sandbox-config">
+		<salesforce:query doc:name="Query" doc:id="593b2bb7-d158-4709-bdd3-0c888e3e9119" config-ref="Salesforce_Config" >
+			<salesforce:salesforce-query ><![CDATA[select Id,Name,Active__c, Content__c,Business_Unit__c, Channel__c,Title__c, Type__c  from Terms_Policies__c where Active__c = true and IsDeleted =false]]></salesforce:salesforce-query>
+		</salesforce:query>
+		<ee:transform doc:name="Transform Message" doc:id="9a12257d-7f09-4e17-a530-8d76bfe810f4" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+--- 
+  data:{
+			Policies:	payload map (payload01 , indexOfPayload01 ) -> {
+			Type: payload01.Type__c,
+			Active:payload01.Active__c,
+			Title : payload01.Title__c,
+            BusinessUnit : payload01.Business_Unit__c,
+            Content : payload01.Content__c
+            }
+	}]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+    </flow>
+    <flow name="get:\promotion:aurora-web-service-sandbox-config">
+		<salesforce:query doc:name="Query" doc:id="cc7c2c49-c368-45a9-9fa1-91b3fea4ea08" config-ref="Salesforce_Config" >
+			<salesforce:salesforce-query ><![CDATA[select id,name,VoyageCode__c,KaptioTravel__ExternalName__c,KaptioTravel__Scope__c,KaptioTravel__Active__c,KaptioTravel__AddedByDefault__c,(select id,name,VoyageCode__c,KaptioTravel__Active__c,KaptioTravel__PriceCategory__c,KaptioTravel__EffectType__c,KaptioTravel__RateType__c,KaptioTravel__ValueType__c,KaptioTravel__Value__c from KaptioTravel__PromotionEffects__r where KaptioTravel__EffectType__c = ':effectType' and KaptioTravel__RateType__c = ':rateType' and KaptioTravel__Active__c = :isActive order by KaptioTravel__Value__c asc limit 1) from KaptioTravel__Promotion__c where  KaptioTravel__Active__c = :isActive and KaptioTravel__AddedByDefault__c = :isActive and KaptioTravel__Scope__c = ':scope' and VoyageCode__c = ':voyageCode']]></salesforce:salesforce-query>
+			<salesforce:parameters ><![CDATA[#[output application/java
+---
+{
+	rateType : attributes.queryParams.rateType,
+	addedDefault : attributes.queryParams.addedDefault,
+	scope : attributes.queryParams.scope,
+	isActive : attributes.queryParams.isActive,
+	effectType : attributes.queryParams.effectType,
+	voyageCode : attributes.queryParams.voyageCode
+}]]]></salesforce:parameters>
+		</salesforce:query>
+		<ee:transform doc:name="Transform Message" doc:id="e84bcc7f-60f3-434a-ae98-3fed0cbf1f87" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+{
+    extensions: null,
+    errors: null,
+    data: {
+	Promotion :payload map ( payload01 , indexOfPayload01 ) -> {
+	Scope: payload01.KaptioTravel__Scope__c,
+	PromotionEffects: payload01.KaptioTravel__PromotionEffects__r map ( kaptioTravelPromotionEffectsr , indexOfKaptioTravelPromotionEffectsr ) -> {
+	ValueType: kaptioTravelPromotionEffectsr.KaptioTravel__ValueType__c,
+	PriceCategory: kaptioTravelPromotionEffectsr.KaptioTravel__PriceCategory__c,
+	EffectType: kaptioTravelPromotionEffectsr.KaptioTravel__EffectType__c,
+	VoyageCode: kaptioTravelPromotionEffectsr.VoyageCode__c,
+	RateType: kaptioTravelPromotionEffectsr.KaptioTravel__RateType__c,
+	Value: kaptioTravelPromotionEffectsr.KaptioTravel__Value__c,
+	Name: kaptioTravelPromotionEffectsr.Name,
+	Active: kaptioTravelPromotionEffectsr.KaptioTravel__Active__c
+	},
+	ExternalName: payload01.KaptioTravel__ExternalName__c,
+	VoyageCode: payload01.VoyageCode__c,
+	AddedByDefault: payload01.KaptioTravel__AddedByDefault__c,
+	Id: payload01.Id,
+	Name: payload01.Name,
+	Active: payload01.KaptioTravel__Active__c
+}
+}
+}]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+    </flow>
+    <flow name="get:\sailings:aurora-web-service-sandbox-config">
+		<salesforce:query doc:id="711b6b3a-f28d-4529-bae5-da1a6d4d72e1" config-ref="Salesforce_Config" doc:name="Query" >
+			<salesforce:salesforce-query ><![CDATA[select id,Name,Ship_Code__c,StopSell__c,BerthLimitReached__c,VoyStartDate__c,KaptioCruise__EmbarkDate__c,KaptioCruise__DisembarkDate__c,VoyEndDate__c,(select id,name,KaptioCruise__CabinTypeCode__c,BerthsLeft__c,CabinTypeName__c from KaptioCruise__Sailing_Cabins__r where NOT KaptioCruise__CabinTypeCode__c LIKE 'E%' ),(select id,name,CabinType__r.Name,Cabin_Type_Code__c,KaptioTravel__UnitsAvailable__c from Allotment_Days__r where NOT Cabin_Type_Code__c LIKE 'E%' ) from KaptioCruise__Sailing__c where SellingStatus__c='Open for Sale' limit :first offset :offset]]></salesforce:salesforce-query>
+			<salesforce:parameters ><![CDATA[#[output application/java
+---
+{
+	offset : attributes.queryParams.offset,
+	first : attributes.queryParams.first
+}]]]></salesforce:parameters>
+		</salesforce:query>
+		<ee:transform doc:name="Transform Message" doc:id="69f2aa09-2833-41be-b978-31376cf391da" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+{
+  extensions: null,
+  errors: null, 
+  data:{
+			Sailing:	payload map ( payload01 , indexOfPayload01 ) -> {
+			BerthLimitReached: payload01.BerthLimitReached__c,
+			Id: payload01.Id,
+			StopSell: payload01.StopSell__c,
+			Name: payload01.Name,
+			VoyageStartDate : payload01.VoyStartDate__c,
+			VoyageEndDate : payload01.VoyEndDate__c,
+			EmbarkDate: payload01.KaptioCruise__EmbarkDate__c,
+			DisembarkDate: payload01.KaptioCruise__DisembarkDate__c,
+			AllotmentDays: payload01.Allotment_Days__r map ( allotmentDaysr , indexOfAllotmentDaysr ) -> {
+				UnitsAvailable : allotmentDaysr.KaptioTravel__UnitsAvailable__c,
+				CabinType__r : {
+					Name: allotmentDaysr.CabinType__r.Name
+				},
+				CabinTypeCode: allotmentDaysr.Cabin_Type_Code__c,
+				Name: allotmentDaysr.Name
+			},
+			SailingCabins: payload01.KaptioCruise__Sailing_Cabins__r map ( sailingCabin , indexOfsailingCabin ) -> {
+				CabinTypeCode: sailingCabin.KaptioCruise__CabinTypeCode__c,
+				CabinTypeName: sailingCabin.CabinTypeName__c,
+				Name: sailingCabin.Name,
+				BirthLeft : if (sailingCabin.BerthsLeft__c > 6)  6 else sailingCabin.BerthsLeft__c
+			}
+		}
+			
+		}
+	}]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+    </flow>
+    <flow name="get:\service:aurora-web-service-sandbox-config">
+		<ee:transform doc:name="Transform Message" doc:id="e7b7fab4-a617-4afe-8488-d82089adc9d6" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/java
+---
+{
+	voyage:attributes.queryParams.voyage,
+	isPartner: "0" as Number,
+	currencyCode:attributes.queryParams.currency
+}]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<salesforce:invoke-apex-rest-method className="ServiceController" methodName="getServiceSetup^/ServiceController^HttpPost^string^voyage=string, isPartner=Integer,currencyCode=string" doc:name="Invoke apex rest method" doc:id="f1d11d0a-3cfc-426c-b1d4-1147089453b5" config-ref="Salesforce_Config" />
+		<ee:transform doc:name="Transform Message1" doc:id="3ead0a91-a333-433e-b0f3-ea1ad4ad0d67" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+--- read(payload.getServiceSetupOutput as String,"application/json")]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+    </flow>
+</mule>
